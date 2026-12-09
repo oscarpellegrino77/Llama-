@@ -1,0 +1,40 @@
+name: Construir APK de llama.cpp
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          path: llama.cpp
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: zulu
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Compilar la app
+        working-directory: llama.cpp/examples/llama.android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Dejar el APK suelto
+        run: cp llama.cpp/examples/llama.android/app/build/outputs/apk/debug/*.apk llama-543.apk
+
+      - name: Publicar el APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: APK ${{ github.run_number }}
+          files: llama-543.apk
