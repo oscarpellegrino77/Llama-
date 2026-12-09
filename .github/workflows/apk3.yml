@@ -1,0 +1,58 @@
+name: Construir APK v3
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apk3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          path: llama.cpp
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: zulu
+
+      - name: Instalar Android SDK
+        continue-on-error: true
+        uses: android-actions/setup-android@v3
+        with:
+          log-accepted-android-sdk-licenses: false
+
+      - name: Instalar CMake y NDK
+        working-directory: llama.cpp/examples/llama.android
+        run: |
+          CMAKE=$(grep -rhoP 'version = "\K[0-9]+\.[0-9]+\.[0-9]+(?=")' --include=build.gradle.kts . | head -1)
+          NDK=$(grep -rhoP 'ndkVersion = "\K[0-9.]+' --include=build.gradle.kts . | head -1)
+          CMAKE=${CMAKE:-3.31.6}
+          NDK=${NDK:-29.0.13113456}
+          echo "CMake $CMAKE y NDK $NDK"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "cmake;$CMAKE" "ndk;$NDK"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
+
+      - name: Compilar la app
+        working-directory: llama.cpp/examples/llama.android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Dejar el APK suelto
+        run: cp llama.cpp/examples/llama.android/app/build/outputs/apk/debug/*.apk llama-543.apk
+
+      - name: Publicar el APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk3-${{ github.run_number }}
+          name: APK v3 ${{ github.run_number }}
+          files: llama-543.apk
